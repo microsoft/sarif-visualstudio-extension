@@ -57,10 +57,26 @@ extends:
                 </packageSources>
               </configuration>
               '@ | Set-Content -Path "$(Build.SourcesDirectory)\NuGet.Config" -Encoding UTF8
+        - task: PowerShell@2
+          displayName: Locate Visual Studio developer tools
+          inputs:
+            targetType: inline
+            script: |
+              $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+              $installationPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath
+              if ($LASTEXITCODE -ne 0 -or -not $installationPath) {
+                throw "Could not locate a Visual Studio installation with MSBuild."
+              }
+              $vsDevCmd = Join-Path $installationPath 'Common7\Tools\VsDevCmd.bat'
+              if (-not (Test-Path -LiteralPath $vsDevCmd -PathType Leaf)) {
+                throw "Visual Studio developer command script not found: $vsDevCmd"
+              }
+              Write-Host "Using Visual Studio developer tools: $vsDevCmd"
+              Write-Host "##vso[task.setvariable variable=VsDevCmdPath]$vsDevCmd"
         - task: BatchScript@1
           displayName: Run VsDevCmd.bat
           inputs:
-            filename: C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat
+            filename: $(VsDevCmdPath)
             modifyEnvironment: true
         - task: PowerShell@2
           displayName: Build and Test
